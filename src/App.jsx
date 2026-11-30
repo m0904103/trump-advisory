@@ -45,20 +45,20 @@ function App() {
   const [apiStatus, setApiStatus] = useState('等待連線...');
   
   // Use localStorage to persist user's custom VIX settings across page reloads
-  // Force update version: 'vAuto_20261127_2217'
+  // Force update version: 'vAuto_20261130_0519'
   const [twVix, setTwVix] = useState(() => {
-    if (localStorage.getItem('vixVersion') !== 'vAuto_20261127_2217') return '15.00';
+    if (localStorage.getItem('vixVersion') !== 'vAuto_20261130_0519') return '15.00';
     return localStorage.getItem('twVix') || '26.80';
   });
   const [usVix, setUsVix] = useState(() => {
-    if (localStorage.getItem('vixVersion') !== 'vAuto_20261127_2217') return '23.81';
+    if (localStorage.getItem('vixVersion') !== 'vAuto_20261130_0519') return '23.81';
     return localStorage.getItem('usVix') || '24.64';
   });
 
   useEffect(() => { 
     localStorage.setItem('twVix', twVix); 
     localStorage.setItem('usVix', usVix);
-    localStorage.setItem('vixVersion', 'vAuto_20261127_2217');
+    localStorage.setItem('vixVersion', 'vAuto_20261130_0519');
   }, [twVix, usVix]);
 
 
