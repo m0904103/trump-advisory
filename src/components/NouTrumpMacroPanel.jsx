@@ -228,7 +228,7 @@ export default function NouTrumpMacroPanel() {
       <div style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '10px', background: 'rgba(255, 184, 0, 0.1)', border: '1px solid rgba(255, 184, 0, 0.3)', display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13px', lineHeight: 1.6, color: '#fef3c7' }}>
         <AlertTriangle size={18} style={{ color: '#ffb800', flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
         <div>
-          <strong style={{ color: '#ffb800' }}>方晨教授 × Gen 31 今日白話對策：</strong>
+          <strong style={{ color: '#ffb800' }}>方誠教授 × Gen 31 今日白話對策：</strong>
           {mg.action_note || '維持高現金防禦水位，遠離高關稅轉口股與高本益比無現金流標的。'}
         </div>
       </div>

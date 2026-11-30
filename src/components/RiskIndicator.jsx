@@ -2,94 +2,85 @@ import React from 'react';
 import { AlertTriangle, TrendingUp, TrendingDown } from 'lucide-react';
 
 export default function RiskIndicator({ stats }) {
-  // Fallback for initial render
-  const defaultStats = { riskScore: 20, bullishPercent: 33, bearishPercent: 33 };
+  const defaultStats = { riskScore: 65, bullishPercent: 15, bearishPercent: 55 };
   const currentStats = stats || defaultStats;
-  const { riskScore, bullishPercent, bearishPercent, cnnIndex, marketMode, twVix, usVix } = currentStats;
+  const {
+    bullishPercent,
+    bearishPercent,
+    marketMode,
+    twVix,
+    usVix,
+    macroStress,
+    liquidityStress
+  } = currentStats;
 
-  // 1. 計算純粹的 NLP 新聞觀望指數
-  const nlpIndex = Math.round(50 + (bullishPercent * 0.5) - (bearishPercent * 0.5));
-  
-  // 2. 判斷 CNN 籌碼數據是否可用
-  const isCnnActive = cnnIndex !== undefined && cnnIndex !== null;
+  // 1. 純粹 NLP 財經新聞情緒指數 (0~100，>50 偏多、<50 偏空)
+  const nlpIndex = Math.max(5, Math.min(95, Math.round(50 + (bullishPercent * 0.5) - (bearishPercent * 0.5))));
 
-  // 3. 混合權重引擎 (Hybrid Weighted Engine)
-  let indexScore = nlpIndex;
-  let title = '市場多空指數 (Market Sentiment Index)';
-  let activeEngineLabel = null;
+  // 2. 修正後 VIX 恐慌換算分數 (金融常識校準：VIX 12→90分、18→58分、20→48分、23.5→30分、28+→6分)
+  const activeVixRaw = marketMode === 'TW' ? twVix : usVix;
+  const parsedVix = parseFloat(activeVixRaw);
+  const vixScore = !isNaN(parsedVix)
+    ? Math.max(5, Math.min(95, Math.round(100 - ((parsedVix - 10) * 5.2))))
+    : 50;
 
-  if (marketMode === 'US') {
-    title = '綜合多空預測模型 (Hybrid Sentiment Model)';
-    
-    // Convert US VIX to 0-100 score
-    let parsedUsVix = parseFloat(usVix);
-    let vixScore = !isNaN(parsedUsVix) ? 100 - ((parsedUsVix - 10) / 30 * 100) : 50;
-    vixScore = Math.max(0, Math.min(100, Math.round(vixScore)));
+  // 3. 整合 Gen 31 總經與聯準會流動性防禦分數（壓力越高，多頭分數越低，杜絕上下打架）
+  const hasGen31Macro = typeof macroStress === 'number' && typeof liquidityStress === 'number';
+  const macroHealthScore = hasGen31Macro
+    ? Math.max(5, Math.min(95, Math.round(100 - (macroStress * 0.4 + liquidityStress * 0.6))))
+    : null;
 
-    if (isCnnActive) {
-      indexScore = Math.round((nlpIndex * 0.5) + (cnnIndex * 0.25) + (vixScore * 0.25));
-      activeEngineLabel = (
-          <div style={{ marginTop: '16px', fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', gap: '12px', alignItems: 'center' }}>
-            <span>NLP 輿論: <strong style={{color: '#fff'}}>{nlpIndex}</strong></span>
-            <span style={{color: 'var(--accent-blue)', textShadow: '0 0 5px var(--accent-blue)'}}>⚡</span>
-            <span>CNN 籌碼: <strong style={{color: '#fff'}}>{cnnIndex}</strong></span>
-            <span style={{color: 'var(--accent-blue)', textShadow: '0 0 5px var(--accent-blue)'}}>⚡</span>
-            <span>US VIX: <strong style={{color: '#fff'}}>{usVix}</strong> (轉換: <strong style={{color: '#fff'}}>{vixScore}</strong>)</span>
-          </div>
-      );
-    } else {
-      indexScore = Math.round((nlpIndex * 0.7) + (vixScore * 0.3));
-      activeEngineLabel = (
-          <div style={{ marginTop: '16px', fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', gap: '12px', alignItems: 'center' }}>
-            <span>NLP 輿論: <strong style={{color: '#fff'}}>{nlpIndex}</strong></span>
-            <span style={{color: 'var(--accent-blue)', textShadow: '0 0 5px var(--accent-blue)'}}>⚡</span>
-            <span>CBOE VIX: <strong style={{color: '#fff'}}>{usVix}</strong> (轉換: <strong style={{color: '#fff'}}>{vixScore}</strong>)</span>
-          </div>
-      );
-    }
-  } else if (marketMode === 'TW' && twVix !== undefined && twVix !== '') {
-    // Convert TW VIX to 0-100 score
-    // Formula: 100 - ((VIX - 10) / 30 * 100)
-    let parsedTwVix = parseFloat(twVix);
-    let vixScore = !isNaN(parsedTwVix) ? 100 - ((parsedTwVix - 10) / 30 * 100) : 50;
-    vixScore = Math.max(0, Math.min(100, Math.round(vixScore)));
-    
-    title = '綜合多空預測模型 (Hybrid Sentiment Model)';
-    indexScore = Math.round((nlpIndex * 0.7) + (vixScore * 0.3));
-    
-    activeEngineLabel = (
-        <div style={{ marginTop: '16px', fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <span>NLP 輿論: <strong style={{color: '#fff'}}>{nlpIndex}</strong></span>
-          <span style={{color: 'var(--accent-red)', textShadow: '0 0 5px var(--accent-red)'}}>⚡</span>
-          <span>TW VIX: <strong style={{color: '#fff'}}>{twVix}</strong> (轉換: <strong style={{color: '#fff'}}>{vixScore}</strong>)</span>
-        </div>
-    );
+  let indexScore = hasGen31Macro
+    ? Math.round((nlpIndex * 0.30) + (vixScore * 0.35) + (macroHealthScore * 0.35))
+    : Math.round((nlpIndex * 0.45) + (vixScore * 0.55));
+
+  // 憲法防呆封頂：當 VIX >= 22 或 Gen 31 流動性緊縮 >= 70 或總經壓力 >= 60 時，強制禁出「偏多操作」誤導訊號
+  const isHighAlertRegime = (!isNaN(parsedVix) && parsedVix >= 22) || (hasGen31Macro && (liquidityStress >= 70 || macroStress >= 60));
+  if (isHighAlertRegime && indexScore > 45) {
+    indexScore = 45;
   }
 
-  let displayNumber = indexScore;
+  const title = '綜合多空預測模型 (Gen 31 同步校準)';
+  const vixLabel = marketMode === 'TW' ? 'TW VIX' : 'CBOE VIX';
+  const accentColor = marketMode === 'TW' ? 'var(--accent-red)' : 'var(--accent-blue)';
+
+  const activeEngineLabel = (
+    <div style={{ marginTop: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '10px', alignItems: 'center' }}>
+      <span>哨兵 NLP: <strong style={{ color: '#fff' }}>{nlpIndex}</strong></span>
+      <span style={{ color: accentColor }}>⚡</span>
+      <span>{vixLabel}: <strong style={{ color: '#fff' }}>{activeVixRaw}</strong> (轉換: <strong style={{ color: '#fff' }}>{vixScore}</strong>)</span>
+      {hasGen31Macro && (
+        <>
+          <span style={{ color: accentColor }}>⚡</span>
+          <span>總經健康度: <strong style={{ color: '#fff' }}>{macroHealthScore}</strong></span>
+        </>
+      )}
+    </div>
+  );
+
   let statusColor = 'var(--text-secondary)';
-  let statusLabel = '盤整區間 (Neutral)';
+  let statusLabel = '盤整觀望 (Neutral)';
   let pulseAnimation = 'none';
   let Icon = AlertTriangle;
 
-  if (indexScore >= 60) {
+  if (indexScore >= 65) {
     statusColor = 'var(--accent-red)';
-    statusLabel = '強烈看多 (Strong Bullish)';
+    statusLabel = '順勢看多 (Strong Bullish)';
     pulseAnimation = 'pulse-red';
     Icon = TrendingUp;
-  } else if (indexScore > 50) {
+  } else if (indexScore >= 55) {
     statusColor = 'var(--accent-red)';
-    statusLabel = '偏多操作 (Bullish)';
+    statusLabel = '謹慎偏多 (Bullish)';
     pulseAnimation = 'pulse-red';
     Icon = TrendingUp;
-  } else if (indexScore <= 40) {
+  } else if (indexScore <= 35) {
     statusColor = 'var(--accent-green)';
-    statusLabel = '強烈看空 (Strong Bearish)';
+    statusLabel = '高度防守・偏空警戒 (Defensive Bearish)';
     pulseAnimation = 'pulse-green';
     Icon = TrendingDown;
-  } else if (indexScore < 50) {
+  } else if (indexScore <= 45) {
     statusColor = 'var(--accent-green)';
-    statusLabel = '偏空操作 (Bearish)';
+    statusLabel = '審慎防守・高現金水位 (Cautious Bearish)';
     pulseAnimation = 'pulse-green';
     Icon = TrendingDown;
   }
@@ -97,17 +88,17 @@ export default function RiskIndicator({ stats }) {
   return (
     <div className="glass-panel" style={{ gridColumn: 'span 4', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '320px' }}>
       <h2 className="text-xl" style={{ marginBottom: '16px', color: 'var(--text-secondary)' }}>{title}</h2>
-      
+
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '20px 0' }}>
         <div style={{ position: 'absolute', inset: -20, borderRadius: '50%', background: `radial-gradient(circle, ${statusColor}30 0%, transparent 70%)`, animation: `${pulseAnimation} 2s infinite` }}></div>
         <Icon color={statusColor} size={48} style={{ marginRight: '16px', zIndex: 1 }} />
-        <span className="risk-number" style={{ fontSize: '72px', fontWeight: 'bold', color: statusColor, textShadow: `0 0 20px ${statusColor}`, zIndex: 1 }}>{displayNumber}%</span>
+        <span className="risk-number" style={{ fontSize: '72px', fontWeight: 'bold', color: statusColor, textShadow: `0 0 20px ${statusColor}`, zIndex: 1 }}>{indexScore}%</span>
       </div>
-      
-      <div style={{ 
-        marginTop: '24px', 
-        display: 'flex', 
-        alignItems: 'center', 
+
+      <div style={{
+        marginTop: '24px',
+        display: 'flex',
+        alignItems: 'center',
         gap: '8px',
         background: `${statusColor}15`,
         padding: '12px 20px',
@@ -117,7 +108,7 @@ export default function RiskIndicator({ stats }) {
         <Icon color={statusColor} size={24} />
         <span style={{ color: 'var(--text-primary)', fontWeight: '600' }}>{statusLabel}</span>
       </div>
-      
+
       {activeEngineLabel}
     </div>
   );

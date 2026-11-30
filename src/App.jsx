@@ -8,70 +8,63 @@ import BacktestTracker from './components/BacktestTracker';
 import NouTrumpMacroPanel from './components/NouTrumpMacroPanel';
 import { Activity } from 'lucide-react';
 
-// Upgraded NLP Dictionary with Weights
-const nlpDictionary = {
-  bullish: {
-    words: ['surge', 'jump', 'rise', 'growth', 'profit', 'up', 'beat', 'higher', 'soar', 'gain', 'buy', 'bull', 'positive', 'record', 'dividend', 'deal', 'agreement', 'peace', 'ceasefire', 'optimism'],
-    weight: 1
-  },
-  strongBullish: {
-    words: ['skyrocket', 'breakthrough', 'historic', 'boom'],
-    weight: 2
-  },
-  bearish: {
-    words: ['fall', 'drop', 'decline', 'loss', 'down', 'miss', 'lower', 'fear', 'sell', 'bear', 'negative', 'cut', 'threat', 'warning', 'concern', 'tension'],
-    weight: 1.5 // Slightly biased towards fear
-  },
-  strongBearish: {
-    words: ['crash', 'risk', 'bankrupt', 'war', 'missile', 'strike', 'sanction', 'crisis', 'plunge', 'panic'],
-    weight: 3
-  }
-};
+const GEN31_STATUS_URL = 'https://m0904103.github.io/q_quant_888/gen31_rsi_status.json';
 
 function App() {
-  // Global States
   const [globalStats, setGlobalStats] = useState({
-    riskScore: 20, // Base risk
-    bullishPercent: 33,
-    bearishPercent: 33,
-    neutralPercent: 34,
+    riskScore: 65,
+    bullishPercent: 15,
+    bearishPercent: 55,
+    neutralPercent: 30,
     hotSector: 'general',
-    marketMode: 'US'
+    marketMode: 'US',
+    macroStress: null,
+    liquidityStress: null,
+    macroRegime: null
   });
-  
+
   const [marketMode, setMarketMode] = useState('US');
   const activeModeRef = useRef('US');
   const [newsFeeds, setNewsFeeds] = useState([]);
   const [apiStatus, setApiStatus] = useState('等待連線...');
-  
-  // Use localStorage to persist user's custom VIX settings across page reloads
-  // Force update version: 'vAuto_20261130_0519'
-  const [twVix, setTwVix] = useState(() => {
-    if (localStorage.getItem('vixVersion') !== 'vAuto_20261130_0519') return '15.00';
-    return localStorage.getItem('twVix') || '26.80';
-  });
-  const [usVix, setUsVix] = useState(() => {
-    if (localStorage.getItem('vixVersion') !== 'vAuto_20261130_0519') return '23.81';
-    return localStorage.getItem('usVix') || '24.64';
-  });
 
-  useEffect(() => { 
-    localStorage.setItem('twVix', twVix); 
-    localStorage.setItem('usVix', usVix);
-    localStorage.setItem('vixVersion', 'vAuto_20261130_0519');
-  }, [twVix, usVix]);
+  const [twVix, setTwVix] = useState('28.25');
+  const [usVix, setUsVix] = useState('23.45');
 
+  const analyzeSentiment = (text, presetLevel = null) => {
+    const lowerText = (text || '').toLowerCase();
 
-  
-  const analyzeSentiment = (text) => {
-    const lowerText = text.toLowerCase();
-    
-    // 強烈看空字眼 (系統性風險與川普關稅)
-    const strongBearish = ['war', 'crash', 'crisis', 'panic', 'collapse', 'missile', 'attack', 'sanction', 'escalat', 'emergency', 'tariff', 'trade war', 'recession', 'bankrupt', 'default'];
-    // 一般看空字眼 (包含升息與禁令)
-    const bearish = ['down', 'drop', 'fall', 'decline', 'fear', 'risk', 'bear', 'sell', 'selloff', 'loss', 'tension', 'threat', 'rate hike', 'ban', 'miss', 'plunge', 'dive', 'weak', 'downgrade', 'red', 'lawsuit', 'probe'];
-    // 看多字眼 (包含加密貨幣與降息)
-    const bullish = ['up', 'rise', 'gain', 'grow', 'bull', 'buy', 'profit', 'surge', 'rally', 'record', 'high', 'optimism', 'peace', 'deal', 'cut', 'cool', 'rate cut', 'bitcoin', 'crypto', 'deregulation', 'beat', 'soar', 'jump', 'climb', 'positive', 'strong', 'outperform', 'dividend', 'upgrade', 'boom', 'ath', 'breakout', 'win', 'green'];
+    // 若已由 Gen 31 24H 核彈哨兵標記為 RED_NUKE，直接強制判定強烈看空
+    if (presetLevel === 'RED_NUKE') {
+      return {
+        type: 'analysis-down',
+        label: '🔴 核彈看空 (Bearish Alert)',
+        score: -5,
+        topics: ['finance'],
+        matchedKeywords: [{ word: 'RED_NUKE', type: 'bearish' }]
+      };
+    }
+
+    // 強烈看空字眼 (銀行倒閉、暴跌、裁員、系統性風險、川普關稅)
+    const strongBearish = [
+      'war', 'crash', 'crashes', 'crisis', 'panic', 'collapse', 'collapses',
+      'missile', 'attack', 'sanction', 'sanctions', 'emergency', 'tariff', 'tariffs',
+      'trade war', 'recession', 'bankrupt', 'bankruptcy', 'default', 'plunge', 'plunges',
+      'bank failure', 'seized', 'shut', 'layoff', 'layoffs', 'cut jobs', 'job cuts', 'cuts jobs'
+    ];
+    // 一般看空字眼 (包含動詞複數型態，避免 falls/drops 漏判)
+    const bearish = [
+      'down', 'drop', 'drops', 'fall', 'falls', 'decline', 'declines', 'slump', 'slumps',
+      'tumble', 'tumbles', 'fear', 'risk', 'bear', 'bearish', 'sell', 'selloff', 'loss', 'losses',
+      'tension', 'threat', 'rate hike', 'hike', 'ban', 'miss', 'misses', 'dive', 'weak',
+      'downgrade', 'lawsuit', 'probe', 'halts', 'halt', 'warn', 'warns', 'warning', 'bust'
+    ];
+    // 嚴格看多字眼 (移除易誤判的 cut / crypto / bitcoin / deal)
+    const bullish = [
+      'rally', 'rallies', 'surge', 'surges', 'soar', 'soars', 'jump', 'jumps', 'climb', 'climbs',
+      'beat', 'beats', 'outperform', 'upgrade', 'upgrades', 'rate cut', 'optimism', 'ceasefire',
+      'breakout', 'bullish', 'boom', 'record high', 'all-time high', 'strong earnings', 'raises guidance'
+    ];
 
     let score = 0;
     const topics = [];
@@ -84,16 +77,16 @@ function App() {
         matchedKeywords.push({ word: match[0], type: 'neutral' });
       }
     };
-    
-    checkTopic(/\b(tech|apple|nvidia|chip|ai|software|microsoft)\b/i, 'tech');
-    checkTopic(/\b(oil|energy|gas|crude|saudi|opec)\b/i, 'oil');
-    checkTopic(/\b(crypto|bitcoin|eth|blockchain)\b/i, 'crypto');
-    checkTopic(/\b(bank|finance|fed|rate|yield)\b/i, 'finance');
+
+    checkTopic(/\b(tech|apple|nvidia|nvda|chip|ai|software|microsoft|google|googl|amazon)\b/i, 'tech');
+    checkTopic(/\b(oil|energy|gas|crude|saudi|opec|hormuz)\b/i, 'oil');
+    checkTopic(/\b(gold|gld|silver|treasury|bond)\b/i, 'finance');
+    checkTopic(/\b(bank|finance|fed|rate|yield|fomc)\b/i, 'finance');
     checkTopic(/\b(war|defense|military|missile|arms)\b/i, 'defense');
 
-    // Negation detection using word boundaries
     const isNegated = (word) => {
-      const match = lowerText.match(new RegExp(`\\b${word}\\b`, 'i'));
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const match = lowerText.match(new RegExp(`\\b${escaped}\\b`, 'i'));
       if (!match) return false;
       const idx = match.index;
       const prefix = lowerText.substring(Math.max(0, idx - 18), idx);
@@ -101,73 +94,78 @@ function App() {
     };
 
     const applyScore = (word, points, type) => {
-      const match = lowerText.match(new RegExp(`\\b${word}\\b`, 'i'));
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const match = lowerText.match(new RegExp(`\\b${escaped}\\b`, 'i'));
       if (match) {
         if (isNegated(word)) {
-           score += (points * -0.5); // Reverse the sentiment slightly if negated
+          score += (points * -0.5);
         } else {
-           score += points;
-           matchedKeywords.push({ word: match[0], type });
+          score += points;
+          matchedKeywords.push({ word: match[0], type });
         }
       }
     };
-    
-    // 總經與財報例外處理 (Macro & Earnings Exceptions)
-    const isMacroInflation = /\b(pce|cpi|inflation)\b/i.test(lowerText);
-    const isYieldOrUnemployment = /\b(yield|yields|unemployment|layoffs)\b/i.test(lowerText);
-    const isEarnings = /\b(earnings|guidance|revenue|payrolls)\b/i.test(lowerText);
-    
-    const isSpecialMacro = isMacroInflation || isYieldOrUnemployment || isEarnings;
 
-    // 1. 通膨、殖利率、失業率 (上升 = 利空，下降 = 利多)
-    if (isMacroInflation || isYieldOrUnemployment) {
-      if (/\b(grow|rise|high|up|hot|surge|jump|climb|spike)\b/i.test(lowerText)) {
-        score -= 2.5; 
-      }
-      if (/\b(cool|drop|down|fall|cut|decline|dive|plunge)\b/i.test(lowerText)) {
-        score += 2.5; 
-      }
+    // 偵測「cut 10,000 jobs / cut ... jobs」等裁員句型
+    if (/\bcut\b.{0,20}\bjobs?\b/i.test(lowerText) || /\bjobs?\b.{0,15}\bcut\b/i.test(lowerText)) {
+      score -= 3;
+      matchedKeywords.push({ word: 'cut jobs', type: 'bearish' });
     }
 
-    // 2. 財報、財測、非農就業 (上升/擊敗預期 = 利多，下降/低於預期 = 利空)
-    if (isEarnings) {
-      if (/\b(beat|grow|rise|high|up|strong|raise|surge|jump)\b/i.test(lowerText)) {
-        score += 2.5;
-      }
-      if (/\b(miss|drop|down|fall|cut|weak|lower|plunge|disappoint)\b/i.test(lowerText)) {
-        score -= 2.5;
-      }
-    }
-
-    // 加入川普 2.0 特殊關鍵字 (不屬於特殊巨集，直接計分)
-    if (/\b(musk|deregulation|subsidies)\b/i.test(lowerText)) {
-      if (isNegated('musk') || isNegated('deregulation') || isNegated('subsidies')) score -= 1.5;
-      else score += 1.5; // 市場通常視為親商利多
+    // 總經通膨 / 殖利率上升 = 利空
+    const isMacroInflation = /\b(pce|cpi|inflation|yield|yields|unemployment)\b/i.test(lowerText);
+    if (isMacroInflation) {
+      if (/\b(rise|rises|high|hot|surge|surges|jump|climb|spike)\b/i.test(lowerText)) score -= 2.5;
+      if (/\b(cool|cools|drop|drops|fall|falls|decline)\b/i.test(lowerText)) score += 2.0;
     }
 
     strongBearish.forEach(word => applyScore(word, -3, 'bearish'));
-    bearish.forEach(word => { 
-      if (!isSpecialMacro) applyScore(word, -1.5, 'bearish');
-    });
-    bullish.forEach(word => { 
-      if (!isSpecialMacro) applyScore(word, 1.5, 'bullish');
-    });
+    bearish.forEach(word => applyScore(word, -1.5, 'bearish'));
+    bullish.forEach(word => applyScore(word, 1.5, 'bullish'));
 
-    let result = { type: 'quote', label: '中立 (Neutral)', score: score, topics: topics, matchedKeywords };
-    if (score < -2) result = { type: 'analysis-down', label: '看空 (Bearish)', score, topics, matchedKeywords };
-    if (score > 1) result = { type: 'market-up', label: '看多 (Bullish)', score, topics, matchedKeywords };
+    // 中文混合標題補判（因 Gen 31 哨兵同時含鉅亨網中文頭條）
+    if (/[\u4e00-\u9fff]/.test(text)) {
+      const twRes = analyzeSentimentTW(text, presetLevel);
+      score += twRes.score;
+      matchedKeywords.push(...twRes.matchedKeywords);
+    }
+
+    let result = { type: 'quote', label: '中立 (Neutral)', score, topics, matchedKeywords };
+    if (score <= -1.5) result = { type: 'analysis-down', label: '看空 (Bearish)', score, topics, matchedKeywords };
+    else if (score >= 1.5) result = { type: 'market-up', label: '看多 (Bullish)', score, topics, matchedKeywords };
     return result;
   };
 
-  const analyzeSentimentTW = (text) => {
-    const strongBearish = ['崩盤', '暴跌', '跌停', '斷頭', '外資倒貨', '提款', '利空', '衰退', '地緣政治', '紅海危機', '晶片禁令', '重挫', '砍單', '大逃殺', '風暴', '外資期貨空單', '棄息賣壓', '血洗', '跳水', '殺盤', '大跌', '股災', '崩跌', '全島變綠', '泡沫破滅', '黑天鵝'];
-    const bearish = ['跌', '賣超', '看壞', '綠油油', '下修', '看淡', '保守', '賣壓', '出脫', '走弱', '法說會失利', '反挫', '下挫', '裁員', '毒藥', '回檔', '修正', '探底', '疲軟', '落袋為安', '熊市', '泡沫', '殺機', '去槓桿', '震盪', '減碼', '懲罰', '拋售', '大逃亡'];
-    const bullish = ['漲', '創高', '買超', '看好', '紅盤', '爆發', '大賺', '漲停', '噴出', '外資認錯', '法說會', '建廠', '強勁', '雙位數', '新高', '投信作帳', '超乎預期', '回補', '軋空', '殖利率保護', '反彈', '利多', '破兆', '低接', '狂買', '停戰', '喊多', '搶攻', '開募', '優質股', '黃金', '加密貨幣', '牛市', '受惠', '買盤'];
-    
+  const analyzeSentimentTW = (text, presetLevel = null) => {
+    if (presetLevel === 'RED_NUKE') {
+      return {
+        type: 'analysis-down',
+        label: '🔴 核彈看空 (Bearish Alert)',
+        score: -5,
+        topics: ['finance_tw'],
+        matchedKeywords: [{ word: '核彈警報', type: 'bearish' }]
+      };
+    }
+
+    const strongBearish = [
+      '崩盤', '暴跌', '跌停', '斷頭', '倒閉', '接管', '外資倒貨', '提款', '利空', '衰退',
+      '地緣政治', '封鎖', '晶片禁令', '重挫', '砍單', '大逃殺', '風暴', '二次探底',
+      '外資期貨空單', '血洗', '跳水', '殺盤', '大跌', '股災', '崩跌', '泡沫破滅', '黑天鵝', '關稅重擊'
+    ];
+    const bearish = [
+      '跌', '賣超', '看壞', '下修', '看淡', '保守', '賣壓', '出脫', '走弱', '失利',
+      '下挫', '裁員', '毒藥', '回檔', '修正', '探底', '疲軟', '熊市', '泡沫', '去槓桿',
+      '震盪', '減碼', '懲罰', '拋售', '升息', '警鐘', '腰斬', '調查', '缺席', '風險'
+    ];
+    const bullish = [
+      '漲', '創高', '買超', '看好', '紅盤', '爆發', '大賺', '漲停', '噴出', '強勁',
+      '新高', '超乎預期', '回補', '軋空', '利多', '狂買', '停戰', '喊買', '牛市', '受惠', '買盤'
+    ];
+
     let score = 0;
     const topics = [];
     const matchedKeywords = [];
-    
+
     const checkTopicTW = (regex, topicName) => {
       const match = text.match(regex);
       if (match) {
@@ -178,40 +176,26 @@ function App() {
       return false;
     };
 
-    let hasSemi = false;
-    if (checkTopicTW(/聯發科|2454/i, 'semiconductor_2454')) hasSemi = true;
-    if (checkTopicTW(/台積電|2330/i, 'semiconductor_2330')) hasSemi = true;
-    if (!hasSemi && checkTopicTW(/半導體|晶片/i, 'semiconductor_general')) {}
+    if (!checkTopicTW(/聯發科|2454/i, 'semiconductor_2454') && !checkTopicTW(/台積電|2330/i, 'semiconductor_2330')) {
+      checkTopicTW(/半導體|晶片/i, 'semiconductor_general');
+    }
+    checkTopicTW(/長榮|2603|陽明|2609|萬海|2615|航運|運價/i, 'shipping_general');
+    checkTopicTW(/ai|伺服器|散熱|緯穎|廣達|奇鋐/i, 'ai_server_general');
+    checkTopicTW(/金融|富邦|國泰|中信金|兆豐金|升息|降息/i, 'finance_tw');
 
-    let hasShipping = false;
-    if (checkTopicTW(/長榮|2603/i, 'shipping_2603')) hasShipping = true;
-    if (checkTopicTW(/陽明|2609/i, 'shipping_2609')) hasShipping = true;
-    if (checkTopicTW(/萬海|2615/i, 'shipping_2615')) hasShipping = true;
-    if (!hasShipping && checkTopicTW(/航運|運價/i, 'shipping_general')) {}
-
-    let hasAi = false;
-    if (checkTopicTW(/緯創|3231/i, 'ai_server_3231')) hasAi = true;
-    if (checkTopicTW(/緯穎|6669/i, 'ai_server_6669')) hasAi = true;
-    if (checkTopicTW(/技嘉|2376/i, 'ai_server_2376')) hasAi = true;
-    if (checkTopicTW(/廣達|2382/i, 'ai_server_2382')) hasAi = true;
-    if (!hasAi && checkTopicTW(/ai|伺服器|散熱/i, 'ai_server_general')) {}
-
-    checkTopicTW(/金融|富邦|國泰|金控|降息/i, 'finance_tw');
-    
     const isNegatedTW = (word) => {
       const idx = text.indexOf(word);
       if (idx === -1) return false;
-      const prefix = text.substring(Math.max(0, idx - 6), idx);
+      const prefix = text.substring(Math.max(0, idx - 5), idx);
       return /不|未|沒|否認|停止/.test(prefix);
     };
 
     const applyScoreTW = (word, points, type) => {
       if (text.includes(word)) {
-        if (isNegatedTW(word)) {
-           score += (points * -0.5); 
-        } else {
-           score += points;
-           matchedKeywords.push({ word, type });
+        if (isNegatedTW(word)) score += (points * -0.5);
+        else {
+          score += points;
+          matchedKeywords.push({ word, type });
         }
       }
     };
@@ -220,90 +204,85 @@ function App() {
     bearish.forEach(word => applyScoreTW(word, -1.5, 'bearish'));
     bullish.forEach(word => applyScoreTW(word, 1.5, 'bullish'));
 
-    let result = { type: 'quote', label: '中立 (Neutral)', score: score, topics: topics, matchedKeywords };
+    let result = { type: 'quote', label: '中立 (Neutral)', score, topics, matchedKeywords };
     if (score <= -1.5) result = { type: 'analysis-down', label: '看空 (Bearish)', score, topics, matchedKeywords };
-    if (score >= 1.5) result = { type: 'market-up', label: '看多 (Bullish)', score, topics, matchedKeywords };
+    else if (score >= 1.5) result = { type: 'market-up', label: '看多 (Bullish)', score, topics, matchedKeywords };
     return result;
   };
 
   const fetchGlobalData = async (mode) => {
     try {
-      setApiStatus(mode === 'TW' ? '連線至台灣財經 RSS...' : '連線至 Yahoo Finance API...');
-      let data = { status: 'error', items: [] };
-      const curatedUS = [
-        { title: "[GEO 11/27] Iran Navy Commander declares Strait of Hormuz remains closed; WTI crude surges to $86.03 (+2.81%) and Gold rallies to $3,707 (+4.84%)" },
-        { title: "[TARIFF 11/27] US-Vietnam tariff talks advance: Washington threatens up to 35% new tariffs on Vietnam exports (20% if deal reached), pressuring hardware transshipment chains" },
-        { title: "[FED 11/27] BlueBay warns Fed to hike 25bps in December and again in Q1 2027; ECB signals 3rd rate hike on Dec 17 as US 10Y Treasury yield hits 4.85%" },
-        { title: "[AI 11/27] Black Friday half-day pre-market bounce: Nasdaq futures jump as dip-buyers bid NVDA, MU, SNDK, CoreWeave; SpaceX wins approval for 1M space data-center satellites" },
-        { title: "[RISK 11/27] South Korea NPS pension fund loses $151B in Q3 as KOSPI plunges 46% from highs; OPEC+ poised to hold Q1 2027 oil output targets steady" }
-      ];
-      const curatedTW = [
-        { title: "【地緣紅燈 11/27】伊朗海軍司令宣告霍爾木茲海峽保持封鎖！WTI 原油飆至 86 美元、黃金單日暴漲 +4.84%，能源與停滯性通膨警報再響" },
-        { title: "【川普關稅 11/27】美越關稅談判膠著（潛在 35% 關稅，達成協議降至 20%），台廠越南轉口供應鏈（3017 奇鋐等）面臨關稅敏感風險" },
-        { title: "【全球升息潮 11/27】美債 10Y 殖利率衝 4.85%（費雪實質利率 2.25%），BlueBay 預告聯準會 12 月升息 1 碼、歐洲央行 12/17 預告年內第三次升息！" },
-        { title: "【籌碼防護罩 11/27】台股連兩紅收 39,308（Day-2 過關），但外資台指期未平倉仍壓 -106,275 口史詩級空單，全市場僅 14.2% 個股站穩季線！" },
-        { title: "【血淋淋風控 11/27】韓國國民年金 Q3 慘虧 1,510 億美元（KOSPI 崩 46%），印證 Gen 31 嚴守高現金底線（≥55%~70%）與半凱利單檔上限（9.9%）的重要性！" }
-      ];
+      setApiStatus('同步 Gen 31 24H 財經哨兵與即時總經...');
+      let sentinelItems = [];
+      let macroStress = null;
+      let liquidityStress = null;
+      let macroRegime = null;
 
-      if (mode === 'TW') {
-        try {
+      // 1. 優先讀取已上線的 Gen 31 24H 財經核彈哨兵（CNBC + 鉅亨網 + Yahoo + Google News，零 2023 過期舊聞）
+      try {
+        const gRes = await fetch(`${GEN31_STATUS_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (gRes.ok) {
+          const gJson = await gRes.json();
+          if (gJson.live_vix) setUsVix(String(Number(gJson.live_vix).toFixed(2)));
+          const mg = gJson.macro_geopolitics || {};
+          const ml = gJson.monetary_liquidity || {};
+          macroStress = typeof mg.macro_stress_score === 'number' ? mg.macro_stress_score : null;
+          liquidityStress = typeof ml.liquidity_stress_score === 'number' ? ml.liquidity_stress_score : null;
+          macroRegime = mg.macro_regime || null;
+
+          const ns = gJson.news_flash_sentinel || {};
+          const reds = (ns.red_nuke_top || []).map(it => ({
+            title: `[🔴 ${it.source || '核彈哨兵'}] ${it.title}`,
+            level: 'RED_NUKE'
+          }));
+          const yellows = (ns.yellow_watch_top || []).map(it => ({
+            title: `[🟡 ${it.source || '財經哨兵'}] ${it.title}`,
+            level: 'YELLOW_WATCH'
+          }));
+          sentinelItems = [...reds, ...yellows];
+        }
+      } catch (e) {
+        console.warn('Gen 31 sentinel fetch fallback:', e);
+      }
+
+      // 2. 補充最新即時財經 RSS（徹底移除已停更的 2023 CNN 舊 RSS）
+      let extraItems = [];
+      try {
+        if (mode === 'TW') {
           const rssUrl = 'https://technews.tw/category/finance/feed/';
           const response = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
           const rssJson = await response.json();
-          data = { status: 'ok', items: [...curatedTW, ...(rssJson.items || [])] };
-        } catch (e) {
-          data = { status: 'ok', items: curatedTW };
-        }
-      } else {
-        try {
-          const yahooUrl = 'https://finance.yahoo.com/news/rss';
-          const cnnUrl = 'http://rss.cnn.com/rss/cnn_topstories.rss';
-          const [yahooRes, cnnRes] = await Promise.all([
-            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(yahooUrl)}`),
-            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(cnnUrl)}`)
-          ]);
-          const yahooData = await yahooRes.json();
-          const cnnData = await cnnRes.json();
-          const mergedItems = [...(cnnData.items || []), ...(yahooData.items || [])].sort(() => 0.5 - Math.random());
-          data = { status: 'ok', items: [...curatedUS, ...mergedItems] };
-        } catch (e) {
-          data = { status: 'ok', items: curatedUS };
-        }
-      }
-
-      let cnnIndex = null;
-      try {
-        // Fetch CNN Fear & Greed via CORS proxy globally
-        const cnnUrl = 'https://production.dataviz.cnn.io/index/fearandgreed/graphdata';
-        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(cnnUrl)}`;
-        const cnnRes = await fetch(proxyUrl);
-        const cnnDataStr = await cnnRes.json();
-        const cnnData = JSON.parse(cnnDataStr.contents);
-        if (cnnData && cnnData.fear_and_greed && cnnData.fear_and_greed.score !== undefined) {
-          cnnIndex = Math.round(cnnData.fear_and_greed.score);
+          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[科技新報] ${it.title}`, level: null }));
+        } else {
+          const cnbcUrl = 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664';
+          const response = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(cnbcUrl)}`);
+          const rssJson = await response.json();
+          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[CNBC Finance] ${it.title}`, level: null }));
         }
       } catch (e) {
-        console.warn('Failed to fetch CNN index:', e);
+        console.warn('Extra finance RSS fallback:', e);
       }
-      
-      if (data.status === 'ok' && data.items) {
-        // Prevent stale fetch from overwriting state if user switched modes
-        if (activeModeRef.current !== mode) return;
 
-        setApiStatus('NLP 權重重構與大數據分析中...');
-        
+      const mergedItems = [...sentinelItems, ...extraItems];
+      if (activeModeRef.current !== mode) return;
+
+      if (mergedItems.length > 0) {
+        setApiStatus('NLP 權重重構與總經共振校準中...');
+
         let totalBullish = 0;
         let totalBearish = 0;
         let totalNeutral = 0;
         let allTopics = [];
 
-        const processedNews = data.items.map(item => {
-          const sentiment = mode === 'TW' ? analyzeSentimentTW(item.title) : analyzeSentiment(item.title);
-          
+        const processedNews = mergedItems.map(item => {
+          const sentiment = mode === 'TW'
+            ? analyzeSentimentTW(item.title, item.level)
+            : analyzeSentiment(item.title, item.level);
+
           if (sentiment.type === 'market-up') totalBullish++;
           else if (sentiment.type === 'analysis-down') totalBearish++;
           else totalNeutral++;
-          
+
           allTopics = allTopics.concat(sentiment.topics);
 
           return {
@@ -315,40 +294,40 @@ function App() {
           };
         });
 
-        // Update Global Stats
-        const total = data.items.length;
-        if (total > 0) {
-          const bPct = Math.round((totalBullish / total) * 100);
-          const bearPct = Math.round((totalBearish / total) * 100);
-          const nPct = 100 - bPct - bearPct;
-          
-          let hotSector = 'general';
-          if (allTopics.length > 0) {
-             const counts = {};
-             allTopics.forEach(t => counts[t] = (counts[t] || 0) + 1);
-             hotSector = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
-          }
-          
-          // Calculate Risk Score: Base 20 + Bearish% * 0.8 + Penalty for extreme fear
-          let newRisk = 20 + (bearPct * 0.8);
-          if (bearPct > 50) newRisk += 10; // Panic penalty
-          newRisk = Math.min(Math.max(Math.round(newRisk), 5), 99); // Clamp between 5 and 99
+        const total = mergedItems.length;
+        const bPct = Math.round((totalBullish / total) * 100);
+        const bearPct = Math.round((totalBearish / total) * 100);
+        const nPct = Math.max(0, 100 - bPct - bearPct);
 
-          setGlobalStats({
-            riskScore: newRisk,
-            bullishPercent: bPct,
-            bearishPercent: bearPct,
-            neutralPercent: nPct,
-            hotSector: hotSector,
-            marketMode: mode,
-            cnnIndex: cnnIndex
-          });
+        let hotSector = 'general';
+        if (allTopics.length > 0) {
+          const counts = {};
+          allTopics.forEach(t => { counts[t] = (counts[t] || 0) + 1; });
+          hotSector = Object.keys(counts).reduce((a, b) => (counts[a] > counts[b] ? a : b));
         }
 
+        let newRisk = 25 + (bearPct * 0.75);
+        if (macroStress !== null && liquidityStress !== null) {
+          newRisk = Math.round((newRisk * 0.4) + (macroStress * 0.25) + (liquidityStress * 0.35));
+        }
+        newRisk = Math.min(Math.max(Math.round(newRisk), 5), 99);
+
+        setGlobalStats({
+          riskScore: newRisk,
+          bullishPercent: bPct,
+          bearishPercent: bearPct,
+          neutralPercent: nPct,
+          hotSector,
+          marketMode: mode,
+          macroStress,
+          liquidityStress,
+          macroRegime
+        });
+
         setNewsFeeds(processedNews);
-        setApiStatus('全系統數據同步完成，即時監控中');
+        setApiStatus('Gen 31 哨兵＋總經同步完成，即時監控中');
       } else {
-        setApiStatus('API 連線失敗');
+        setApiStatus('哨兵連線重試中...');
       }
     } catch (error) {
       setApiStatus('網路錯誤');
@@ -369,10 +348,14 @@ function App() {
       <header className="header-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <h1 className="title-glow">{marketMode === 'US' ? '川普投顧：全球政經風險預測終端機' : '護國神山：台股政經風險預測終端機'}</h1>
-          <p className="text-muted" style={{ marginTop: '4px' }}>{marketMode === 'US' ? 'Global Macro & Geo-Risk Terminal • Dual NLP Active (Yahoo + CNN)' : 'TAIEX Macro & Geo-Risk Terminal • Chinese NLP Active'}</p>
+          <p className="text-muted" style={{ marginTop: '4px' }}>
+            {marketMode === 'US'
+              ? 'Global Macro & Geo-Risk Terminal • Gen 31 24H Sentinel (CNBC + 鉅亨網 + Yahoo + Google News)'
+              : 'TAIEX Macro & Geo-Risk Terminal • Gen 31 Chinese Financial Sentinel Active'}
+          </p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
-          <button 
+          <button
             onClick={() => setMarketMode(prev => prev === 'US' ? 'TW' : 'US')}
             style={{
               background: marketMode === 'US' ? 'rgba(0, 210, 255, 0.1)' : 'rgba(0, 255, 136, 0.1)',
@@ -387,13 +370,13 @@ function App() {
           >
             {marketMode === 'US' ? '🇺🇸 切換台股' : '🇹🇼 切換美股'}
           </button>
-          
+
           {marketMode === 'TW' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255, 60, 60, 0.15)', border: '1px solid var(--accent-red)', padding: '6px 12px', borderRadius: '8px', boxShadow: '0 0 10px rgba(255, 60, 60, 0.2)' }}>
               <span style={{ fontSize: '12px', color: 'var(--accent-red)', fontWeight: 'bold' }}>TAIEX VIX:</span>
-              <input 
-                type="number" 
-                value={twVix} 
+              <input
+                type="number"
+                value={twVix}
                 onChange={(e) => setTwVix(e.target.value)}
                 style={{ width: '60px', background: 'transparent', border: 'none', color: '#fff', fontSize: '14px', fontWeight: 'bold', outline: 'none', textAlign: 'right' }}
                 step="0.01"
@@ -403,9 +386,9 @@ function App() {
           {marketMode === 'US' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(0, 210, 255, 0.15)', border: '1px solid var(--accent-blue)', padding: '6px 12px', borderRadius: '8px', boxShadow: '0 0 10px rgba(0, 210, 255, 0.2)' }}>
               <span style={{ fontSize: '12px', color: 'var(--accent-blue)', fontWeight: 'bold' }}>CBOE VIX:</span>
-              <input 
-                type="number" 
-                value={usVix} 
+              <input
+                type="number"
+                value={usVix}
                 onChange={(e) => setUsVix(e.target.value)}
                 style={{ width: '60px', background: 'transparent', border: 'none', color: '#fff', fontSize: '14px', fontWeight: 'bold', outline: 'none', textAlign: 'right' }}
                 step="0.01"
@@ -419,7 +402,7 @@ function App() {
           </div>
         </div>
       </header>
-      
+
       <main className="dashboard-grid">
         <NouTrumpMacroPanel />
         <RiskIndicator stats={{ ...globalStats, twVix, usVix, marketMode }} />
@@ -428,10 +411,10 @@ function App() {
         <SectorImpact stats={{ ...globalStats, marketMode }} />
         <BacktestTracker marketMode={marketMode} />
       </main>
-      
+
       <footer style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)', fontSize: '12px', borderTop: '1px solid var(--panel-border)', marginTop: '24px' }}>
         ⚠️ 免責聲明：本系統所有分析結果皆為開源財經新聞之大數據 NLP 綜合判定，僅供學術研究與概念展示，不構成任何真實投資建議。<br/>
-        Data Source: Yahoo Finance Public RSS
+        Data Source: Gen 31 24H Financial Sentinel (CNBC / 鉅亨網 / Yahoo Finance / Google News)
       </footer>
     </div>
   );

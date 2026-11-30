@@ -119,7 +119,7 @@ export default function LiveFeed({ incomingNews, apiStatus, marketMode = 'US' })
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
         <Terminal color="var(--accent-blue)" size={24} />
         <h2 className="text-xl" style={{ marginBottom: 0 }}>
-          {marketMode === 'US' ? '即時真實 NLP 終端機 (Yahoo API)' : '即時真實中文 NLP 終端機 (TechNews)'}
+          {marketMode === 'US' ? '即時 24H 財經哨兵 NLP 終端機 (CNBC・鉅亨網・Yahoo)' : '即時 24H 中文財經哨兵 NLP 終端機 (鉅亨網・TechNews)'}
         </h2>
       </div>
       
