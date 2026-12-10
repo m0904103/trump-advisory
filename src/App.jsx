@@ -29,7 +29,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState('等待連線...');
 
   const [twVix, setTwVix] = useState('28.25');
-  const [usVix, setUsVix] = useState('23.45');
+  const [usVix, setUsVix] = useState('21.87');
 
   const analyzeSentiment = (text, presetLevel = null) => {
     const lowerText = (text || '').toLowerCase();
@@ -224,6 +224,7 @@ function App() {
         if (gRes.ok) {
           const gJson = await gRes.json();
           if (gJson.live_vix) setUsVix(String(Number(gJson.live_vix).toFixed(2)));
+          if (gJson.snapshot?.tw_vix) setTwVix(String(Number(gJson.snapshot.tw_vix).toFixed(2)));
           const mg = gJson.macro_geopolitics || {};
           const ml = gJson.monetary_liquidity || {};
           macroStress = typeof mg.macro_stress_score === 'number' ? mg.macro_stress_score : null;
@@ -351,7 +352,7 @@ function App() {
           <p className="text-muted" style={{ marginTop: '4px' }}>
             {marketMode === 'US'
               ? 'Global Macro & Geo-Risk Terminal • Gen 31 24H Sentinel (CNBC + 鉅亨網 + Yahoo + Google News)'
-              : 'TAIEX Macro & Geo-Risk Terminal • Gen 31 Chinese Financial Sentinel Active'}
+              : 'TAIEX Macro & Geo-Risk Terminal • Gen 32 Chinese Financial Sentinel Active'}
           </p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>

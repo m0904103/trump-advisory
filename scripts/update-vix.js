@@ -57,51 +57,41 @@ async function main() {
     const appJsxPath = path.join(__dirname, '../src/App.jsx');
     let content = fs.readFileSync(appJsxPath, 'utf8');
 
-    // Read existing TW VIX
-    const twMatch = content.match(/vixVersion'\) !== '[^']+'\) return '(\d+\.\d+)';/);
-    let currentTwVix = twMatch ? parseFloat(twMatch[1]) : 24.20;
+    // Read existing TW VIX from useState('XX.XX')
+    const twMatch = content.match(/useState\('(\d+\.\d+)'\);\s*\/\/\s*twVix|const \[twVix,\s*setTwVix\]\s*=\s*useState\('(\d+\.\d+)'\)/);
+    let currentTwVix = twMatch ? parseFloat(twMatch[1] || twMatch[2]) : 28.25;
 
-    // Calculate adjusted TW VIX if TAIEX data is available
-    let newTwVix = currentTwVix;
-    if (taiexData && taiexData.pctChange !== 0) {
-      // Inverse relationship: TAIEX drop -> VIX rise
-      const vixAdjustment = -taiexData.pctChange * 1.5;
-      newTwVix = Math.max(15, Math.min(60, currentTwVix + vixAdjustment));
-    }
-    const formattedTwVix = newTwVix.toFixed(2);
-    console.log(`Computed TW VIX: ${formattedTwVix}`);
-
-    // Generate new version tag: vAuto_YYYYMMDD_HHmm
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    const hours = String(now.getHours()).padStart(2, '0');
-    const mins = String(now.getMinutes()).padStart(2, '0');
-    const newVersion = `vAuto_${year}${month}${day}_${hours}${mins}`;
-
-    // Match vixVersion pattern in App.jsx
-    const versionRegex = /vixVersion'\) !== '([^']+)'/g;
-    const match = versionRegex.exec(content);
-    if (match) {
-      const oldVersion = match[1];
-      console.log(`Updating version from ${oldVersion} to ${newVersion}`);
-      content = content.replaceAll(oldVersion, newVersion);
-    }
-
-    // Replace TW VIX default values if updated
-    content = content.replace(
-      new RegExp(`return '${currentTwVix.toFixed(2)}';`, 'g'),
-      `return '${formattedTwVix}';`
-    );
-
-    // Replace US VIX default values if fetched
-    if (usVixFetched) {
-      const usMatch = content.match(/usVix.*return '(\d+\.\d+)';/s);
-      if (usMatch) {
-        const oldUsVix = usMatch[1];
-        content = content.replace(new RegExp(`return '${oldUsVix}';`, 'g'), `return '${usVixFetched}';`);
+    // Try fetching real TW VIX from q_quant_888 live_portfolio.json first
+    let formattedTwVix = null;
+    try {
+      const qRes = await fetch('https://m0904103.github.io/q_quant_888/live_portfolio.json?t=' + Date.now());
+      if (qRes.ok) {
+        const qJson = await qRes.json();
+        const realTwVix = qJson?.market_regime?.tw_vix || qJson?.indices?.['台指VIX (波動率)']?.close;
+        if (realTwVix) formattedTwVix = Number(realTwVix).toFixed(2);
       }
+    } catch (e) {}
+
+    if (!formattedTwVix) {
+      let newTwVix = currentTwVix;
+      if (taiexData && taiexData.pctChange !== 0) {
+        const vixAdjustment = -taiexData.pctChange * 1.5;
+        newTwVix = Math.max(15, Math.min(60, currentTwVix + vixAdjustment));
+      }
+      formattedTwVix = newTwVix.toFixed(2);
+    }
+    console.log(`Computed/Fetched TW VIX: ${formattedTwVix}`);
+
+    // Replace TW VIX & US VIX useState values in App.jsx
+    content = content.replace(
+      /(const \[twVix,\s*setTwVix\]\s*=\s*useState\(')\d+\.\d+('\);)/,
+      `$1${formattedTwVix}$2`
+    );
+    if (usVixFetched) {
+      content = content.replace(
+        /(const \[usVix,\s*setUsVix\]\s*=\s*useState\(')\d+\.\d+('\);)/,
+        `$1${usVixFetched}$2`
+      );
     }
 
     fs.writeFileSync(appJsxPath, content, 'utf8');
