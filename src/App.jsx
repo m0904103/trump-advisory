@@ -217,6 +217,7 @@ function App() {
       let macroStress = null;
       let liquidityStress = null;
       let macroRegime = null;
+      let gen31SyncTs = '';
 
       // 1. 優先讀取已上線的 Gen 31 24H 財經核彈哨兵（CNBC + 鉅亨網 + Yahoo + Google News，零 2023 過期舊聞）
       try {
@@ -225,6 +226,7 @@ function App() {
           const gJson = await gRes.json();
           if (gJson.live_vix) setUsVix(String(Number(gJson.live_vix).toFixed(2)));
           if (gJson.snapshot?.tw_vix) setTwVix(String(Number(gJson.snapshot.tw_vix).toFixed(2)));
+          gen31SyncTs = gJson.updated_at || '';
           const mg = gJson.macro_geopolitics || {};
           const ml = gJson.monetary_liquidity || {};
           macroStress = typeof mg.macro_stress_score === 'number' ? mg.macro_stress_score : null;
@@ -326,7 +328,7 @@ function App() {
         });
 
         setNewsFeeds(processedNews);
-        setApiStatus('Gen 31 哨兵＋總經同步完成，即時監控中');
+        setApiStatus(`Gen 32 哨兵＋總經同步完成 (${gen31SyncTs || '即時'})`);
       } else {
         setApiStatus('哨兵連線重試中...');
       }
