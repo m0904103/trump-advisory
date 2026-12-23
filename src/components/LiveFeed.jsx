@@ -139,28 +139,43 @@ export default function LiveFeed({ incomingNews, apiStatus, marketMode = 'US' })
         gap: '12px',
         maxHeight: '400px'
       }}>
-        {feeds.map((feed, idx) => feed && feed.type ? (
-          <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '3px', animation: 'fade-in-up 0.5s ease forwards' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        {feeds.map((feed, idx) => {
+          if (!feed || !feed.type) return null;
+          const isQuote = feed.type === 'quote';
+          const rawText = String(feed.text || '').replace(/\s+/g, ' ').trim();
+          const displayFeed = isQuote && rawText.length > 135
+            ? { ...feed, text: `${rawText.slice(0, 132).trimEnd()}…` }
+            : { ...feed, text: rawText };
+          return (
+          <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px', animation: 'fade-in-up 0.5s ease forwards' }}>
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', gap: '10px', flexWrap: 'wrap', fontFamily: 'monospace' }}>
               <span>播放 {feed.playTime || feed.time}</span>
               {feed.pubTime && <span>｜ 發佈 {feed.pubTime}</span>}
             </div>
-            <span style={{ 
-              color: getColor(feed.type), 
-              textShadow: feed.type.includes('down') ? 'var(--glow-green)' : 
+            <div style={{
+              color: getColor(feed.type),
+              textShadow: feed.type.includes('down') ? 'var(--glow-green)' :
                           feed.type.includes('up') ? 'var(--glow-red)' : 'none',
-              display: feed.type === 'quote' ? '-webkit-box' : 'block',
-              WebkitLineClamp: feed.type === 'quote' ? 3 : 'unset',
-              WebkitBoxOrient: 'vertical',
-              overflow: feed.type === 'quote' ? 'hidden' : 'visible',
-              textOverflow: 'ellipsis',
-              wordSpacing: '1px',
-              overflowWrap: 'break-word'
+              fontFamily: "'Inter', 'Noto Sans TC', sans-serif",
+              fontSize: '13px',
+              lineHeight: 1.5,
+              letterSpacing: '0.015em',
+              wordSpacing: '0.06em',
+              overflowWrap: 'break-word',
+              wordBreak: 'normal',
+              ...(isQuote ? {
+                display: '-webkit-box',
+                WebkitLineClamp: 3,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              } : {})
             }}>
-              {renderTextWithHighlights(feed)}
-            </span>
+              {renderTextWithHighlights(displayFeed)}
+            </div>
           </div>
-        ) : null)}
+          );
+        })}
         
         <div ref={bottomRef} style={{ height: '1px' }}></div>
         

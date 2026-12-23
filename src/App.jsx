@@ -10,6 +10,21 @@ import { Activity } from 'lucide-react';
 
 const GEN31_STATUS_URL = 'https://m0904103.github.io/q_quant_888/gen31_rsi_status.json';
 
+function cleanHeadline(raw) {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/([,;?\!])([A-Za-z0-9])/g, '$1 $2')
+    .replace(/(\))([A-Za-z0-9])/g, '$1 $2')
+    .replace(/([a-z])(\()/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function formatTimeAge(tsStr) {
   if (!tsStr) return { ageText: '未知時間', stale: true };
   const norm = String(tsStr).trim().replace(' ', 'T') + '+08:00';
@@ -249,12 +264,12 @@ function App() {
 
           const ns = gJson.news_flash_sentinel || {};
           const reds = (ns.red_nuke_top || []).map(it => ({
-            title: `[🔴 ${it.source || '核彈哨兵'}] ${it.title}`,
+            title: `[🔴 ${it.source || '核彈哨兵'}] ${cleanHeadline(it.title)}`,
             level: 'RED_NUKE',
             pubTime: it.published_at || it.pubDate || it.date || gen31SyncTs || ''
           }));
           const yellows = (ns.yellow_watch_top || []).map(it => ({
-            title: `[🟡 ${it.source || '財經哨兵'}] ${it.title}`,
+            title: `[🟡 ${it.source || '財經哨兵'}] ${cleanHeadline(it.title)}`,
             level: 'YELLOW_WATCH',
             pubTime: it.published_at || it.pubDate || it.date || gen31SyncTs || ''
           }));
@@ -271,12 +286,12 @@ function App() {
           const rssUrl = 'https://technews.tw/category/finance/feed/';
           const response = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
           const rssJson = await response.json();
-          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[科技新報] ${it.title}`, level: null, pubTime: it.pubDate || '' }));
+          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[科技新報] ${cleanHeadline(it.title)}`, level: null, pubTime: it.pubDate || '' }));
         } else {
           const cnbcUrl = 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664';
           const response = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(cnbcUrl)}`);
           const rssJson = await response.json();
-          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[CNBC Finance] ${it.title}`, level: null, pubTime: it.pubDate || '' }));
+          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[CNBC Finance] ${cleanHeadline(it.title)}`, level: null, pubTime: it.pubDate || '' }));
         }
       } catch (e) {
         console.warn('Extra finance RSS fallback:', e);
