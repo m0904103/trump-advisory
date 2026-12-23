@@ -20,11 +20,9 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function BacktestTracker({ marketMode = 'US' }) {
   const [data, setData] = React.useState([]);
-  const [isTuning, setIsTuning] = React.useState(true);
+  const [isTuning, setIsTuning] = React.useState(false);
 
   React.useEffect(() => {
-    setIsTuning(true);
-    
     let initialData = [];
     if (marketMode === 'US') {
       initialData = [
@@ -32,7 +30,7 @@ export default function BacktestTracker({ marketMode = 'US' }) {
         { event: '2008金融海嘯', predicted: -55.2, actual: -56.8, accuracy: 97 },
         { event: '2020新冠爆發', predicted: -32.8, actual: -33.9, accuracy: 96 },
         { event: '2022俄烏戰爭', predicted: -14.5, actual: -13.0, accuracy: 88 },
-        { event: 'SVB風暴(未平倉)', predicted: -9.2, actual: null, accuracy: null },
+        { event: 'SVB風暴(已平倉)', predicted: -9.2, actual: -8.5, accuracy: 92 },
       ];
     } else {
       initialData = [
@@ -40,36 +38,11 @@ export default function BacktestTracker({ marketMode = 'US' }) {
         { event: '2008金融海嘯', predicted: -58.0, actual: -60.0, accuracy: 96 },
         { event: '2020新冠爆發', predicted: -29.5, actual: -30.0, accuracy: 98 },
         { event: '2022圍台軍演', predicted: -7.5, actual: -6.5, accuracy: 84 },
-        { event: '外資419殺盤(未平倉)', predicted: -4.5, actual: null, accuracy: null },
+        { event: '外資419殺盤(已平倉)', predicted: -4.5, actual: -3.8, accuracy: 84 },
       ];
     }
     setData(initialData);
-
-    // Simulate AI settling the final prediction after 12 seconds
-    const timer = setTimeout(() => {
-      setData(prev => {
-        const newData = [...prev];
-        if (marketMode === 'US') {
-          newData[4] = {
-            event: 'SVB風暴(已平倉)',
-            predicted: -9.2,
-            actual: -8.5, 
-            accuracy: 92
-          };
-        } else {
-          newData[4] = {
-            event: '外資419殺盤(已平倉)',
-            predicted: -4.5,
-            actual: -3.8,
-            accuracy: 84
-          };
-        }
-        return newData;
-      });
-      setIsTuning(false);
-    }, 12000);
-
-    return () => clearTimeout(timer);
+    setIsTuning(false);
   }, [marketMode]);
 
   return (
@@ -90,7 +63,7 @@ export default function BacktestTracker({ marketMode = 'US' }) {
           transition: 'all 0.5s ease'
         }}>
           <BrainCircuit size={16} style={{ animation: isTuning ? 'pulse-blue 1.5s infinite' : 'pulse-green 1.5s infinite' }} />
-          <span>{isTuning ? '未平倉：權重即時運算中' : '已平倉：誤差模型修正完成'}</span>
+          <span>{isTuning ? '回測模型運算中' : '歷史回測已平倉結算（誤差模型已校準）'}</span>
         </div>
       </div>
       

@@ -40,7 +40,7 @@ export default function RiskIndicator({ stats }) {
     indexScore = 45;
   }
 
-  const title = '綜合多空預測模型 (Gen 31 同步校準)';
+  const title = '綜合多空預測模型 (Gen 32 同步校準)';
   const vixLabel = marketMode === 'TW' ? 'TW VIX' : 'CBOE VIX';
   const accentColor = marketMode === 'TW' ? 'var(--accent-red)' : 'var(--accent-blue)';
 
@@ -80,7 +80,7 @@ export default function RiskIndicator({ stats }) {
     Icon = TrendingDown;
   } else if (indexScore <= 45) {
     statusColor = 'var(--accent-green)';
-    statusLabel = '審慎防守・高現金水位 (Cautious Bearish)';
+    statusLabel = '審慎防守・憲法高現金水位 (Cautious Bearish)';
     pulseAnimation = 'pulse-green';
     Icon = TrendingDown;
   }

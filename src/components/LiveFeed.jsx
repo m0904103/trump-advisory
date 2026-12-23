@@ -53,13 +53,15 @@ export default function LiveFeed({ incomingNews, apiStatus, marketMode = 'US' })
           const nextFeeds = [
             ...prev, 
             { 
-              time: getTime(), 
+              playTime: getTime(), 
+              pubTime: nextItem.pubTime ? String(nextItem.pubTime).slice(0, 16) : '--',
               text: `[頭條] ${nextItem.title}`, 
               type: 'quote',
               matchedKeywords: nextItem.matchedKeywords
             },
             {
-              time: getTime(),
+              playTime: getTime(),
+              pubTime: '',
               text: `[NLP判定] ${nextItem.sentimentLabel}`,
               type: nextItem.type
             }
@@ -119,7 +121,7 @@ export default function LiveFeed({ incomingNews, apiStatus, marketMode = 'US' })
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
         <Terminal color="var(--accent-blue)" size={24} />
         <h2 className="text-xl" style={{ marginBottom: 0 }}>
-          {marketMode === 'US' ? '即時 24H 財經哨兵 NLP 終端機 (CNBC・鉅亨網・Yahoo)' : '即時 24H 中文財經哨兵 NLP 終端機 (鉅亨網・TechNews)'}
+          {marketMode === 'US' ? '24H 財經哨兵 NLP 終端機 (CNBC・鉅亨網・Yahoo・Google News)' : '24H 中文財經哨兵 NLP 終端機 (鉅亨網・TechNews)'}
         </h2>
       </div>
       
@@ -138,12 +140,22 @@ export default function LiveFeed({ incomingNews, apiStatus, marketMode = 'US' })
         maxHeight: '400px'
       }}>
         {feeds.map((feed, idx) => feed && feed.type ? (
-          <div key={idx} style={{ display: 'flex', gap: '12px', animation: 'fade-in-up 0.5s ease forwards' }}>
-            <span style={{ color: 'var(--text-secondary)', flexShrink: 0 }}>{feed.time}</span>
+          <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '3px', animation: 'fade-in-up 0.5s ease forwards' }}>
+            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <span>播放 {feed.playTime || feed.time}</span>
+              {feed.pubTime && <span>｜ 發佈 {feed.pubTime}</span>}
+            </div>
             <span style={{ 
               color: getColor(feed.type), 
               textShadow: feed.type.includes('down') ? 'var(--glow-green)' : 
-                          feed.type.includes('up') ? 'var(--glow-red)' : 'none' 
+                          feed.type.includes('up') ? 'var(--glow-red)' : 'none',
+              display: feed.type === 'quote' ? '-webkit-box' : 'block',
+              WebkitLineClamp: feed.type === 'quote' ? 3 : 'unset',
+              WebkitBoxOrient: 'vertical',
+              overflow: feed.type === 'quote' ? 'hidden' : 'visible',
+              textOverflow: 'ellipsis',
+              wordSpacing: '1px',
+              overflowWrap: 'break-word'
             }}>
               {renderTextWithHighlights(feed)}
             </span>

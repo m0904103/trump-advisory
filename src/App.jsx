@@ -10,6 +10,20 @@ import { Activity } from 'lucide-react';
 
 const GEN31_STATUS_URL = 'https://m0904103.github.io/q_quant_888/gen31_rsi_status.json';
 
+function formatTimeAge(tsStr) {
+  if (!tsStr) return { ageText: '未知時間', stale: true };
+  const norm = String(tsStr).trim().replace(' ', 'T') + '+08:00';
+  const d = new Date(norm);
+  if (Number.isNaN(d.getTime())) return { ageText: '時間格式異常', stale: false };
+  const mins = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+  const stale = mins > 24 * 60;
+  if (mins < 60) return { ageText: `${mins} 分鐘前`, stale };
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return { ageText: `${hrs} 小時前`, stale };
+  const days = Math.floor(hrs / 24);
+  return { ageText: `${days} 天前`, stale };
+}
+
 function App() {
   const [globalStats, setGlobalStats] = useState({
     riskScore: 65,
@@ -212,7 +226,7 @@ function App() {
 
   const fetchGlobalData = async (mode) => {
     try {
-      setApiStatus('同步 Gen 31 24H 財經哨兵與即時總經...');
+      setApiStatus('同步 Gen 32 財經哨兵與總經...');
       let sentinelItems = [];
       let macroStress = null;
       let liquidityStress = null;
@@ -236,11 +250,13 @@ function App() {
           const ns = gJson.news_flash_sentinel || {};
           const reds = (ns.red_nuke_top || []).map(it => ({
             title: `[🔴 ${it.source || '核彈哨兵'}] ${it.title}`,
-            level: 'RED_NUKE'
+            level: 'RED_NUKE',
+            pubTime: it.published_at || it.pubDate || it.date || gen31SyncTs || ''
           }));
           const yellows = (ns.yellow_watch_top || []).map(it => ({
             title: `[🟡 ${it.source || '財經哨兵'}] ${it.title}`,
-            level: 'YELLOW_WATCH'
+            level: 'YELLOW_WATCH',
+            pubTime: it.published_at || it.pubDate || it.date || gen31SyncTs || ''
           }));
           sentinelItems = [...reds, ...yellows];
         }
@@ -248,19 +264,19 @@ function App() {
         console.warn('Gen 31 sentinel fetch fallback:', e);
       }
 
-      // 2. 補充最新即時財經 RSS（徹底移除已停更的 2023 CNN 舊 RSS）
+      // 2. 補充財經 RSS（徹底移除已停更的 2023 CNN 舊 RSS）
       let extraItems = [];
       try {
         if (mode === 'TW') {
           const rssUrl = 'https://technews.tw/category/finance/feed/';
           const response = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
           const rssJson = await response.json();
-          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[科技新報] ${it.title}`, level: null }));
+          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[科技新報] ${it.title}`, level: null, pubTime: it.pubDate || '' }));
         } else {
           const cnbcUrl = 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664';
           const response = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(cnbcUrl)}`);
           const rssJson = await response.json();
-          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[CNBC Finance] ${it.title}`, level: null }));
+          extraItems = (rssJson.items || []).slice(0, 10).map(it => ({ title: `[CNBC Finance] ${it.title}`, level: null, pubTime: it.pubDate || '' }));
         }
       } catch (e) {
         console.warn('Extra finance RSS fallback:', e);
@@ -290,6 +306,7 @@ function App() {
 
           return {
             title: item.title,
+            pubTime: item.pubTime || '',
             type: sentiment.type,
             sentimentLabel: sentiment.label,
             score: sentiment.score,
@@ -328,7 +345,12 @@ function App() {
         });
 
         setNewsFeeds(processedNews);
-        setApiStatus(`Gen 32 哨兵＋總經同步完成 (${gen31SyncTs || '即時'})`);
+        const ageInfo = formatTimeAge(gen31SyncTs);
+        setApiStatus(
+          gen31SyncTs
+            ? `Gen 32 資料截止 ${gen31SyncTs} (UTC+8｜距今 ${ageInfo.ageText})${ageInfo.stale ? ' ⚠️ 資料已過期' : ''}`
+            : 'Gen 32 哨兵＋總經同步完成'
+        );
       } else {
         setApiStatus('哨兵連線重試中...');
       }
@@ -353,8 +375,8 @@ function App() {
           <h1 className="title-glow">{marketMode === 'US' ? '川普投顧：全球政經風險預測終端機' : '護國神山：台股政經風險預測終端機'}</h1>
           <p className="text-muted" style={{ marginTop: '4px' }}>
             {marketMode === 'US'
-              ? 'Global Macro & Geo-Risk Terminal • Gen 31 24H Sentinel (CNBC + 鉅亨網 + Yahoo + Google News)'
-              : 'TAIEX Macro & Geo-Risk Terminal • Gen 32 Chinese Financial Sentinel Active'}
+              ? 'Global Macro & Geo-Risk Terminal • Gen 32 24H Sentinel (CNBC + 鉅亨網 + Yahoo + Google News)'
+              : 'TAIEX Macro & Geo-Risk Terminal • Gen 32 Chinese Financial Sentinel (鉅亨網 + TechNews)'}
           </p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
@@ -417,7 +439,7 @@ function App() {
 
       <footer style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)', fontSize: '12px', borderTop: '1px solid var(--panel-border)', marginTop: '24px' }}>
         ⚠️ 免責聲明：本系統所有分析結果皆為開源財經新聞之大數據 NLP 綜合判定，僅供學術研究與概念展示，不構成任何真實投資建議。<br/>
-        Data Source: Gen 31 24H Financial Sentinel (CNBC / 鉅亨網 / Yahoo Finance / Google News)
+        Data Source: {marketMode === 'US' ? 'Gen 32 24H Financial Sentinel (CNBC / 鉅亨網 / Yahoo Finance / Google News)' : 'Gen 32 中文財經哨兵 (鉅亨網 / TechNews 科技新報)'}
       </footer>
     </div>
   );

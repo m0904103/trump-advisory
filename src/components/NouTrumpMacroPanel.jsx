@@ -98,7 +98,12 @@ export default function NouTrumpMacroPanel() {
   const txf = ds.taifex_foreign_txf || {};
   const kelly = sm.half_kelly_position_sizing || {};
 
-  const reg = REGIME_ZH[mg.macro_regime] || { label: '🟡 總經地緣即時監控中', color: '#ffb800' };
+  const reg = REGIME_ZH[mg.macro_regime] || { label: '🟡 總經地緣監控中', color: '#ffb800' };
+  const tsNorm = status.updated_at ? String(status.updated_at).trim().replace(' ', 'T') + '+08:00' : '';
+  const tsDate = tsNorm ? new Date(tsNorm) : null;
+  const ageMins = (tsDate && !Number.isNaN(tsDate.getTime())) ? Math.max(0, Math.floor((Date.now() - tsDate.getTime()) / 60000)) : null;
+  const isStale = ageMins !== null && ageMins > 24 * 60;
+  const ageLabel = ageMins === null ? '--' : ageMins < 60 ? `${ageMins}分鐘前` : ageMins < 1440 ? `${Math.floor(ageMins / 60)}小時前` : `${Math.floor(ageMins / 1440)}天前`;
   const macroColor = (mg.macro_stress_score ?? 50) >= 75 ? '#ff3366' : (mg.macro_stress_score ?? 50) >= 55 ? '#ffb800' : '#00ff88';
   const liqColor = (ml.liquidity_stress_score ?? 50) >= 70 ? '#ff3366' : (ml.liquidity_stress_score ?? 50) >= 45 ? '#ffb800' : '#00ff88';
 
@@ -126,9 +131,9 @@ export default function NouTrumpMacroPanel() {
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', paddingBottom: '14px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
         <div>
           <h2 id="nou-trump-macro-heading" style={{ fontSize: '18px', fontWeight: 900, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span>🏛️ 空大《全球經貿個案解讀》× 川普 2.0 即時戰情儀表板</span>
-            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0, 210, 255, 0.15)', color: '#7dd3fc', border: '1px solid rgba(0, 210, 255, 0.3)' }}>
-              Gen 31 同步 {status.updated_at}
+            <span>🏛️ 空大《全球經貿個案解讀》× 川普 2.0 總經戰情儀表板</span>
+            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', background: isStale ? 'rgba(245, 158, 11, 0.18)' : 'rgba(0, 210, 255, 0.15)', color: isStale ? '#fbbf24' : '#7dd3fc', border: isStale ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid rgba(0, 210, 255, 0.3)' }}>
+              Gen 32 資料截止 {status.updated_at} (UTC+8｜距今 {ageLabel}){isStale ? ' ⚠️ 過期' : ''}
             </span>
           </h2>
           <p style={{ fontSize: '13px', color: reg.color, fontWeight: 700, marginTop: '4px' }}>
@@ -187,7 +192,7 @@ export default function NouTrumpMacroPanel() {
       {/* 第一層：一秒關鍵結論 KPI（Edward Tufte 降噪原則） */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginTop: '16px' }}>
         <div style={cardStyle}>
-          <span style={{ fontSize: '12px', color: '#94a3b8', fontWeight: 700 }}>建議最低現金底線</span>
+          <span style={{ fontSize: '12px', color: '#94a3b8', fontWeight: 700 }}>建議最低現金底線（憲法水位）</span>
           <strong style={{ fontSize: '26px', fontFamily: 'monospace', color: '#00ff88' }}>≥ {mg.recommended_cash_floor_pct ?? 55}%</strong>
           <span style={{ fontSize: '12px', color: '#94a3b8' }}>半凱利單檔上限 {kelly.recommended_max_single_pos_pct ?? '--'}%</span>
         </div>
@@ -228,7 +233,7 @@ export default function NouTrumpMacroPanel() {
       <div style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '10px', background: 'rgba(255, 184, 0, 0.1)', border: '1px solid rgba(255, 184, 0, 0.3)', display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '13px', lineHeight: 1.6, color: '#fef3c7' }}>
         <AlertTriangle size={18} style={{ color: '#ffb800', flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
         <div>
-          <strong style={{ color: '#ffb800' }}>方誠教授 × Gen 31 今日白話對策：</strong>
+          <strong style={{ color: '#ffb800' }}>方誠教授 × Gen 32 今日白話對策：</strong>
           {mg.action_note || '維持高現金防禦水位，遠離高關稅轉口股與高本益比無現金流標的。'}
         </div>
       </div>
@@ -296,7 +301,7 @@ export default function NouTrumpMacroPanel() {
               （淨空 {txf.net_value_yi_twd ?? '--'} 億）。
             </p>
             <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(255, 51, 102, 0.12)', fontSize: '12px', color: '#fecdd3', fontWeight: 700 }}>
-              {txf.shield_status || '即時監控中'}
+              {txf.shield_status || '監控中'}
             </div>
           </article>
         </div>
