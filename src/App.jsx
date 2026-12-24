@@ -58,7 +58,7 @@ function App() {
   const [apiStatus, setApiStatus] = useState('等待連線...');
 
   const [twVix, setTwVix] = useState('28.25');
-  const [usVix, setUsVix] = useState('15.68');
+  const [usVix, setUsVix] = useState('15.56');
 
   const analyzeSentiment = (text, presetLevel = null) => {
     const lowerText = (text || '').toLowerCase();
